@@ -1,26 +1,249 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * CJJ | Jiu-Jitsu de Cristo — identidade visual (paleta oficial)
+ * Principal:
+ *   Preto absoluto #050505 — fundo do tema escuro e textos do claro
+ *   Dourado metálico #D4A037 — destaque principal (item ativo, botões no escuro)
+ *   Branco perolado #F2EDE5 — fundo do tema claro e textos do escuro
+ *   Vermelho intenso #B91C1C — erros e ações destrutivas
+ * Complementar:
+ *   Preto grafite #141414 — menu lateral e cartões
+ *   Cinza carvão  #262626 — campos, bordas e superfícies
+ *   Dourado claro #F5D078 — destaques e interação
+ *   Dourado bronze #996515 — detalhes e variações do dourado
+ *   Cinza prata   #A6A6A6 — textos secundários e ícones
+ * Formas em pílula e cantos generosos. Sem gradientes decorativos.
+ * Tokens por papel (nunca cor fixa nos componentes).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --radius: 1rem;
+  --background: #f2ede5;
+  --foreground: #050505;
+  --card: #fbf9f5;
+  --card-foreground: #050505;
+  --popover: #fbf9f5;
+  --popover-foreground: #050505;
+  /* No claro o dourado claro não tem contraste sobre branco: destaque em bronze. */
+  --primary: #996515;
+  --primary-foreground: #ffffff;
+  --secondary: #f5d078;
+  --secondary-foreground: #050505;
+  --muted: #e9e3d8;
+  --muted-foreground: #5e5e5e;
+  --accent: #f3e6c4;
+  --accent-foreground: #050505;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #e0d9cc;
+  --input: #cfc6b6;
+  --campo: #f7f4ee;
+  --ring: #996515;
+  --sucesso: #2f6b3a;
+  --sucesso-suave: #e3efe5;
+  --alerta: #996515;
+  --alerta-suave: #f8edd2;
+  --perigo-suave: #f7e1df;
+  --info: #2f5a7a;
+  --info-suave: #e0eaf1;
+  --grafico-1: #996515;
+  --grafico-2: #c9a04f;
+  --grafico-3: #a6a6a6;
+  --sidebar: #fbf9f5;
+  --sidebar-foreground: #050505;
+  --sidebar-muted: #5e5e5e;
+  --sidebar-accent: #f2ede5;
+  --sidebar-ativo: #d4a037;
+  --sidebar-ativo-foreground: #050505;
+  --sidebar-border: #e0d9cc;
+  --rolagem: #cfcbc2;
+  --rolagem-hover: #996515;
+}
+
+.dark {
+  --background: #050505;
+  --foreground: #f2ede5;
+  --card: #141414;
+  --card-foreground: #f2ede5;
+  --popover: #1a1a1a;
+  --popover-foreground: #f2ede5;
+  --primary: #d4a037;
+  --primary-foreground: #050505;
+  --secondary: #262626;
+  --secondary-foreground: #f2ede5;
+  --muted: #262626;
+  --muted-foreground: #a6a6a6;
+  --accent: #262626;
+  --accent-foreground: #f5d078;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #262626;
+  --input: #3a3a3a;
+  --campo: #262626;
+  --ring: #f5d078;
+  --sucesso: #8fca9a;
+  --sucesso-suave: #1c2a1f;
+  --alerta: #f5d078;
+  --alerta-suave: #2b2414;
+  --perigo-suave: #2a0e0e;
+  --info: #a9c6dc;
+  --info-suave: #1d262e;
+  --grafico-1: #d4a037;
+  --grafico-2: #996515;
+  --grafico-3: #a6a6a6;
+  --sidebar: #141414;
+  --sidebar-foreground: #f2ede5;
+  --sidebar-muted: #a6a6a6;
+  --sidebar-accent: #262626;
+  --sidebar-ativo: #d4a037;
+  --sidebar-ativo-foreground: #050505;
+  --sidebar-border: #262626;
+  --rolagem: #3a3a3a;
+  --rolagem-hover: #d4a037;
 }
 
 @theme inline {
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-outfit), ui-sans-serif, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-campo: var(--campo);
+  --color-ring: var(--ring);
+  --color-sucesso: var(--sucesso);
+  --color-sucesso-suave: var(--sucesso-suave);
+  --color-alerta: var(--alerta);
+  --color-alerta-suave: var(--alerta-suave);
+  --color-perigo-suave: var(--perigo-suave);
+  --color-info: var(--info);
+  --color-info-suave: var(--info-suave);
+  --color-grafico-1: var(--grafico-1);
+  --color-grafico-2: var(--grafico-2);
+  --color-grafico-3: var(--grafico-3);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-ativo: var(--sidebar-ativo);
+  --color-sidebar-ativo-foreground: var(--sidebar-ativo-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    /* Celular deitado: conteúdo fora do notch. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Instalado na tela inicial: comportamento de app (sem "quique" da página
+     inteira e sem seleção acidental de texto em botões e menus). */
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: none;
+    }
+    nav,
+    button,
+    [role="tab"],
+    [role="menuitem"] {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+  }
+  /* Evita zoom automático do iOS em campos (fonte mínima de 16px no celular). */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  @media (min-width: 768px) {
+    input,
+    select,
+    textarea {
+      font-size: 0.875rem;
+    }
+  }
+  /* Barra de rolagem na paleta: pílula fina, dourada ao passar o mouse. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--rolagem);
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--rolagem-hover);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  /* Firefox não tem os seletores acima. */
+  @supports (-moz-appearance: none) {
+    html,
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--rolagem) transparent;
+    }
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .titulo-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+    font-weight: 500;
+  }
+  /* Rótulo de seção no estilo da referência: caixa alta, leve e espaçado. */
+  .rotulo-secao {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-weight: 400;
+  }
+  .numeros-tabulares {
+    font-variant-numeric: tabular-nums;
+  }
 }

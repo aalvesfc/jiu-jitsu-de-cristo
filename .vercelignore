@@ -1,0 +1,13 @@
+# Nunca enviar segredos, dados de teste ou artefatos locais para a Vercel.
+.env*
+!.env.example
+supabase/.temp
+supabase/.branches
+tests
+e2e
+playwright-report
+test-results
+.next
+.next-e2e
+.next-build
+*.log
