@@ -11,6 +11,11 @@
 
 - Produção: Vercel, projeto `jiu-jitsu-de-cristo` (https://jiu-jitsu-de-cristo.vercel.app, região `pdx1`), deploy pela CLI. Envio de arquivo do navegador passa por `prepararArquivoEnvio` (limite de 4,5 MB por requisição na Vercel). PWA sem service worker.
 
+## Versões e tags
+- Toda versão que vai para a `main` no GitHub (https://github.com/aalvesfc/jiu-jitsu-de-cristo) leva **tag anotada `vX.Y.Z`** no commit, com mensagem resumindo o que entrou, e o `version` do `package.json` igual à tag. Recurso novo sobe o número do meio; correção sobe o último; mudança grande de fase pode subir o primeiro. Sequência: `git tag --sort=-creatordate`.
+- O deploy na Vercel sai sempre de um commit com tag (a versão no ar tem que existir no GitHub). Antes de subir, conferir `npx supabase migration list --remote=akrfgfmnkofidruhssok`: migration pendente na nuvem precisa ser aplicada (com aval) antes do código que depende dela.
+- Fluxo: branch por tarefa → pull request → `main` → tag → push da tag → deploy.
+
 ## Regras inegociáveis
 - Todo criar, editar e configurar acontece em **modal**.
 - Escrita em dados de alunos passa **somente** por funções `security definer` do banco que validam permissão (`_exigir`). Não crie políticas de INSERT/UPDATE/DELETE diretas em tabelas de alunos. Desde a migration 0014 isso vale para **todas** as tabelas de `public` (configurações, faixas, documentos, perfis, acessos): nenhuma gravação direta do papel `authenticated`. Concessão de acesso nunca permite elevar privilégio (quem não é Administrador não concede Administrador nem o que não tem; `financeiro.*` só pela função Administrador).

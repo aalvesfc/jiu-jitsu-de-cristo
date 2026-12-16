@@ -57,6 +57,7 @@ Repositório privado: https://github.com/aalvesfc/jiu-jitsu-de-cristo. Cada pess
 - Uma branch por tarefa: `git checkout -b feat/nome-da-tarefa`. Commit e `git push -u origin feat/nome-da-tarefa`, depois abra um *pull request* no GitHub. Nada vai direto para a `main`.
 - Antes do pull request, rode `npm run lint && npm run typecheck && npm test && npm run test:integracao && npm run test:e2e && npm run build`.
 - Mudança no banco = migration nova em `supabase/migrations` (nunca editar uma já aplicada), testada com `npx supabase migration up` no local.
+- **Versões:** cada versão que entra na `main` recebe uma tag anotada `vX.Y.Z` (igual ao `version` do `package.json`), por exemplo `git tag -a v1.1.0 -m "v1.1.0 — o que entrou"` e `git push origin v1.1.0`. A versão publicada na Vercel é sempre uma versão com tag.
 - Leia o `CLAUDE.md`: são as regras do projeto (modais, permissões no servidor e no banco, LGPD, paleta).
 
 **Só o responsável pelo projeto** aplica migration no banco oficial, publica na Vercel e guarda as chaves da nuvem (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`). O banco oficial tem dados reais de alunos (CPF, saúde): não copie dados dele para o ambiente local.
