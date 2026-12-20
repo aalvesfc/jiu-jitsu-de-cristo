@@ -141,6 +141,14 @@ test("recuperação de senha pelo e-mail", async ({ page, request }) => {
   fs.writeFileSync(ARQUIVO_ESTADO, JSON.stringify({ ...lerEstado(), adminSenha: nova }));
 });
 
+test("sessão aberta com senha não troca a senha sem o link do e-mail", async ({ page }) => {
+  await entrar(page);
+  // Alguém num computador com a sessão aberta digita o endereço direto.
+  await page.goto("/redefinir-senha");
+  await expect(page).toHaveURL(/\/admin\/perfil/);
+  await expect(page.getByLabel("Confirme a senha")).toHaveCount(0);
+});
+
 test("exportação respeita login e filtros", async ({ page, request }) => {
   // Sem sessão: recusado.
   const anonimo = await request.get("/api/alunos/exportar?formato=csv");
