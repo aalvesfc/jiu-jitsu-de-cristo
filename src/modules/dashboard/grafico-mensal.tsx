@@ -1,6 +1,7 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { cn } from "@/lib/utils";
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -10,11 +11,11 @@ export function rotuloMes(m: string) {
 }
 
 /** Série única (cadastros por mês): um tom neutro, sem legenda, tooltip por barra. */
-export function GraficoMensal({ dados }: { dados: { mes: string; total: number }[] }) {
+export function GraficoMensal({ dados, className }: { dados: { mes: string; total: number }[]; className?: string }) {
   const linhas = dados.map((d) => ({ ...d, rotulo: rotuloMes(d.mes) }));
   return (
-    <>
-      <div className="h-64 w-full" aria-hidden>
+    <div className={cn("flex h-64 flex-col", className)}>
+      <div className="min-h-0 w-full flex-1" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={linhas} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap="28%">
             <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -37,7 +38,9 @@ export function GraficoMensal({ dados }: { dados: { mes: string; total: number }
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <table className="sr-only">
+      {/* Tabela dentro de uma div: uma tabela não encolhe para 1px e faria a página rolar para o lado. */}
+      <div className="sr-only">
+      <table>
         <caption>Cadastros por mês nos últimos 12 meses</caption>
         <thead>
           <tr>
@@ -54,6 +57,7 @@ export function GraficoMensal({ dados }: { dados: { mes: string; total: number }
           ))}
         </tbody>
       </table>
-    </>
+      </div>
+    </div>
   );
 }

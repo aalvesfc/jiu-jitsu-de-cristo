@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Notebook com janela baixa (barra do navegador, tela 1366×768): telas que cabem na altura compactam. */
+@custom-variant baixa (@media (min-width: 64rem) and (max-height: 760px));
 
 /*
  * CJJ | Jiu-Jitsu de Cristo — identidade visual (paleta oficial)

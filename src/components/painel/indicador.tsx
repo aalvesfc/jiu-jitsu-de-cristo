@@ -11,6 +11,7 @@ export function CartaoIndicador({
   destaque,
   acao = "Ver alunos",
   valorTexto,
+  className,
 }: {
   rotulo: string;
   valor: number;
@@ -21,6 +22,7 @@ export function CartaoIndicador({
   acao?: string;
   /** Valor já formatado (ex.: dinheiro). */
   valorTexto?: string;
+  className?: string;
 }) {
   const exibido = valorTexto ?? valor.toLocaleString("pt-BR");
   const conteudo = (
@@ -45,6 +47,7 @@ export function CartaoIndicador({
     "group flex min-h-28 flex-col gap-3 rounded-2xl border bg-card p-4 transition-colors sm:p-5",
     href && "hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
     destaque && "border-alerta/60 dark:border-alerta/60",
+    className,
   );
   return href ? (
     <Link href={href} className={classes} aria-label={`${rotulo}: ${exibido}. ${acao}`}>
