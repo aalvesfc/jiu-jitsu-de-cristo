@@ -2,6 +2,14 @@
 
 O que mudou em cada versão. Cada versão tem uma tag anotada `vX.Y.Z` no GitHub, igual ao `version` do `package.json`.
 
+## v1.1.1 (2026-12-21)
+
+Segurança da conta e backup (Onda 0 da revisão geral).
+
+- Correção de segurança: a tela "Nova senha" (`/redefinir-senha`) só abre para quem chegou pelo link do e-mail (recuperação ou convite), aberto há no máximo 15 minutos. Antes, qualquer sessão aberta trocava a senha sem e-mail e podia tomar a conta. A regra usa o `amr` do token assinado pelo Supabase. Quem entrou com senha vai para o Perfil, onde a troca pede a senha atual. Testes: unidade (`sessao-do-link`) e ponta a ponta.
+- Backup diário cifrado (AES-256) do banco (inclusive `auth`) e de todos os arquivos do Storage, como artefato privado do GitHub por 30 dias. Ver `docs/BACKUP.md`.
+- Revisão geral da v1.1.0 pelos 7 agentes da ATOS, em `docs/revisao/` (levantamento em `LEVANTAMENTO.md`).
+
 ## v1.1.0 (2026-12-20)
 
 Painel do administrador (Dashboard) reorganizado.
