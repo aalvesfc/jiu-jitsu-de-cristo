@@ -12,7 +12,7 @@ name: Backup diário
 
 on:
   schedule:
-    - cron: "0 6 * * *" # 03:00 em Brasília
+    - cron: "0 4 * * *" # 01:00 em Brasília
   workflow_dispatch: {}
 
 permissions:

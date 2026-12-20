@@ -6,7 +6,7 @@ O plano gratuito do Supabase **não faz backup**. Por isso o GitHub Actions faz 
 
 ## Como funciona
 
-- **Quando:** todo dia às 03:00 de Brasília. Também dá para rodar na hora em *Actions > Backup diário > Run workflow*.
+- **Quando:** todo dia à 01:00 de Brasília (o GitHub às vezes atrasa alguns minutos). Também dá para rodar na hora em *Actions > Backup diário > Run workflow*.
 - **O que entra:**
   - o banco inteiro: papéis, estrutura e dados, inclusive os logins (`auth`);
   - todos os arquivos de todos os buckets do Storage: documentos de alunos e professores, comprovantes e marca.
