@@ -1,0 +1,92 @@
+# Backup diário do banco oficial e dos arquivos do Storage (plano gratuito do
+# Supabase não faz backup). Gera um único arquivo cifrado com AES-256 e guarda
+# como artefato privado do GitHub por 30 dias. Como restaurar: docs/BACKUP.md.
+#
+# Segredos do repositório (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL      string de conexão "Session pooler" do banco (com a senha)
+#   SUPABASE_URL         URL do projeto (https://<ref>.supabase.co)
+#   SUPABASE_SECRET_KEY  chave secreta (só leitura é feita pelo script)
+#   BACKUP_SENHA         senha que cifra o backup. Sem ela o backup não abre:
+#                        guarde-a fora do GitHub (gerenciador de senhas).
+name: Backup diário
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # 03:00 em Brasília
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir segredos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          for nome in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SECRET_KEY BACKUP_SENHA; do
+            if [ -z "${!nome}" ]; then echo "::error::Falta o segredo $nome"; exit 1; fi
+          done
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Banco (papéis, estrutura e dados, inclusive auth)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backup/banco
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/banco/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/banco/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/banco/data.sql --data-only --use-copy
+          # Um dump vazio é falha, não sucesso.
+          for f in roles schema data; do test -s "backup/banco/$f.sql" || { echo "::error::$f.sql vazio"; exit 1; }; done
+          grep -q "COPY \"public\".\"alunos\"" backup/banco/data.sql || { echo "::error::data.sql sem a tabela alunos"; exit 1; }
+
+      - name: Arquivos do Storage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/backup-arquivos.mjs backup/arquivos
+
+      - name: Compactar e cifrar
+        env:
+          BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          NOME="cjj-backup-$(date -u +%Y-%m-%d)"
+          echo "NOME=$NOME" >> "$GITHUB_ENV"
+          tar -czf "$NOME.tar.gz" backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o "$NOME.tar.gz.gpg" "$NOME.tar.gz" 3<<<"$BACKUP_SENHA"
+          # Prova que abre com a senha antes de guardar.
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 -d "$NOME.tar.gz.gpg" 3<<<"$BACKUP_SENHA" | tar -tzf - > /dev/null
+          rm -rf backup "$NOME.tar.gz"
+          ls -lh "$NOME.tar.gz.gpg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOME }}
+          path: ${{ env.NOME }}.tar.gz.gpg
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error

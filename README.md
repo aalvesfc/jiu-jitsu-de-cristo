@@ -106,6 +106,7 @@ Os testes de integração e E2E leem `.env.teste.local` (Supabase local) e se re
 - [docs/PERMISSIONS.md](docs/PERMISSIONS.md) — funções, permissões, segurança e LGPD
 - [docs/ROADMAP.md](docs/ROADMAP.md) — fases seguintes
 - [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) — o que falta para publicar em produção
+- [docs/BACKUP.md](docs/BACKUP.md) — backup diário cifrado e como restaurar
 
 ## Publicação
 

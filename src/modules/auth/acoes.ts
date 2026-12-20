@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dadosRequisicao, dentroDoLimite } from "@/lib/seguranca/requisicao";
 import { schemaSenha } from "./senha";
+import { sessaoVeioDoLink } from "./sessao-do-link";
 
 type Resultado = { ok: true; mensagem?: string } | { ok: false; erro: string };
 
@@ -54,7 +55,9 @@ export async function redefinirSenha(entrada: unknown): Promise<Resultado> {
   if (!v.success) return { ok: false, erro: v.error.issues[0]?.message ?? "Senha inválida." };
   const supabase = await criarClienteServidor();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) return { ok: false, erro: "Link expirado. Solicite a recuperação novamente." };
+  if (!data.user || !(await sessaoVeioDoLink(supabase))) {
+    return { ok: false, erro: "Link expirado. Solicite a recuperação novamente." };
+  }
   const { error } = await supabase.auth.updateUser({ password: v.data.senha });
   if (error) {
     return {
