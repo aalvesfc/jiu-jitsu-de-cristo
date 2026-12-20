@@ -90,7 +90,7 @@ export function EstruturaPainel({
         aria-label="Menu principal"
       >
         <div className="relative flex h-full flex-col rounded-3xl border border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.04)]">
-          <ConteudoMenu itens={itens} caminho={caminho} recolhido={recolhido} usuario={usuario} />
+          <ConteudoMenu itens={itens} caminho={caminho} recolhido={recolhido} usuario={usuario} alternar={alternar} />
           <button
             type="button"
             onClick={alternar}
@@ -153,18 +153,27 @@ function ConteudoMenu({
   caminho,
   recolhido,
   usuario,
+  alternar,
 }: {
   itens: ItemMenu[];
   caminho: string;
   recolhido: boolean;
   usuario: { nome: string; email: string };
+  alternar: () => void;
 }) {
   return (
     <>
-      <Link
-        href="/admin"
-        className={cn("flex h-24 items-center gap-3 px-5 outline-none", recolhido && "justify-center px-0")}
-        aria-label="Jiu-Jitsu de Cristo — ir para o Dashboard"
+      {/* A logo recolhe e expande o menu (o Dashboard fica no primeiro item). */}
+      <button
+        type="button"
+        onClick={alternar}
+        className={cn(
+          "flex h-24 w-full cursor-pointer items-center gap-3 rounded-t-3xl px-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset",
+          recolhido && "justify-center px-0",
+        )}
+        aria-label={`Jiu-Jitsu de Cristo — ${recolhido ? "abrir" : "fechar"} o menu lateral`}
+        aria-expanded={!recolhido}
+        title={recolhido ? "Abrir menu" : "Fechar menu"}
       >
         <Logo tamanho={recolhido ? 44 : 56} />
         {!recolhido && (
@@ -174,7 +183,7 @@ function ConteudoMenu({
             de Cristo
           </span>
         )}
-      </Link>
+      </button>
       <nav className={cn("flex flex-1 flex-col gap-1.5 px-3", recolhido && "gap-2.5")} aria-label="Navegação do painel">
         {!recolhido && <span className="rotulo-secao px-4 pb-2 text-[0.65rem] text-sidebar-muted">Menu</span>}
         {itens.map((item) => {

@@ -55,4 +55,10 @@ test("menu lateral recolhe e expande, nos temas claro e escuro", async ({ page }
   }
   await menu.getByRole("button", { name: "Expandir menu" }).click();
   await expect(menu.getByRole("button", { name: "Recolher menu" })).toBeVisible();
+
+  // Clicar na logo também fecha e abre o menu.
+  await menu.getByRole("button", { name: /fechar o menu lateral/ }).click();
+  await expect(menu.getByRole("button", { name: "Expandir menu" })).toBeVisible();
+  await menu.getByRole("button", { name: /abrir o menu lateral/ }).click();
+  await expect(menu.getByRole("button", { name: "Recolher menu" })).toBeVisible();
 });
