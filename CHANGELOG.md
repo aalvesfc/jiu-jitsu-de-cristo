@@ -2,6 +2,10 @@
 
 O que mudou em cada versão. Cada versão tem uma tag anotada `vX.Y.Z` no GitHub, igual ao `version` do `package.json`.
 
+## v1.1.2 (2026-12-21)
+
+- Backup diário passa a rodar à 01:00 de Brasília (antes 03:00), de madrugada, sem ninguém usando o sistema.
+
 ## v1.1.1 (2026-12-21)
 
 Segurança da conta e backup (Onda 0 da revisão geral).
