@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/marca/marca";
 import { carregarCadastroPublico } from "@/modules/cadastro-publico/dados";
 
@@ -34,9 +32,7 @@ export default async function PaginaSucesso({ searchParams }: PageProps<"/cadast
           </p>
         </div>
       )}
-      <Button asChild variant="outline">
-        <Link href="/">Voltar ao início</Link>
-      </Button>
+      <p className="max-w-md font-medium">Pode fechar esta tela. Muito obrigado!</p>
     </div>
   );
 }

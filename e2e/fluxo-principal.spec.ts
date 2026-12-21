@@ -66,6 +66,9 @@ test("cadastro público completo de um adulto @celular", async ({ page }) => {
   const [titulo, resto] = MENSAGEM_SUCESSO.split(/(?<=!)\s/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(titulo);
   await expect(page.getByText(resto, { exact: true })).toBeVisible();
+  await expect(page.getByText("Pode fechar esta tela. Muito obrigado!")).toBeVisible();
+  // Sem botão de início: nem todo aluno tem login.
+  await expect(page.getByRole("main").getByRole("link")).toHaveCount(0);
 });
 
 test("login, aprovação e matrícula do aluno cadastrado", async ({ page }) => {
