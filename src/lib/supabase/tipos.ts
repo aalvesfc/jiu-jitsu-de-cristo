@@ -37,6 +37,8 @@ type FuncoesAjustadas = {
   financeiro_relatorio: ArgsAceitandoNulo<"financeiro_relatorio", "p_de" | "p_ate">;
   /** p_movimentacao_id nulo = descartar a pendência. */
   financeiro_pendencia_resolver: ArgsAceitandoNulo<"financeiro_pendencia_resolver", "p_movimentacao_id">;
+  /** p_banco_codigo nulo = código do banco não informado (o banco deduz pelo nome, se puder). */
+  financeiro_conta_salvar: ArgsAceitandoNulo<"financeiro_conta_salvar", "p_banco_codigo">;
   /** p_entidade_id nulo = ação sem registro específico (ex.: exportação). */
   registrar_auditoria: ArgsAceitandoNulo<"registrar_auditoria", "p_entidade_id">;
 };

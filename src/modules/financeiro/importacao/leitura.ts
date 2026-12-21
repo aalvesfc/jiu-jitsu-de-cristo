@@ -15,6 +15,13 @@ export type ItemLeitura = {
   recebedor: string | null;
   banco_origem: string | null;
   banco_destino: string | null;
+  /** Código COMPE (3 dígitos) e agência/conta só com dígitos e "*" de máscara; null se ilegível. */
+  banco_codigo_origem: string | null;
+  agencia_origem: string | null;
+  conta_origem: string | null;
+  banco_codigo_destino: string | null;
+  agencia_destino: string | null;
+  conta_destino: string | null;
   forma: "pix" | "transferencia" | "cartao" | "dinheiro" | "outros" | null;
   situacao: "concluida" | "agendada" | "pendente" | "cancelada" | "recusada" | "desconhecida";
   saldo: boolean;
@@ -24,10 +31,19 @@ export type ItemLeitura = {
   descricao: string | null;
 };
 
+/** Conta do próprio extrato (cabeçalho). O banco usa para saber se o extrato é do CJJ. */
+export type ContaLeitura = {
+  banco: string | null;
+  banco_codigo: string | null;
+  agencia: string | null;
+  conta: string | null;
+};
+
 export type Leitura = {
   tipo_documento: "comprovante" | "extrato" | "outro";
   legivel: boolean;
   titular_extrato: string | null;
+  conta_extrato: ContaLeitura | null;
   movimentacoes: ItemLeitura[];
 };
 
@@ -94,6 +110,46 @@ function normalizarHora(v: unknown): string | null {
   return `${String(h).padStart(2, "0")}:${m[2]}:${String(s).padStart(2, "0")}`;
 }
 
+/** Caracteres que os bancos usam para esconder dígitos; todos viram "*". */
+const MASCARA = /[*xX\u2022\u25CF\u00B7\u2219]/g;
+const MAX_CONTA = 20;
+
+/**
+ * Agência ou conta lida pela IA: fica só com dígitos e "*" (máscara).
+ * - Separadores (espaço, ponto, hífen, barra) saem: "8765432-1" vira "87654321".
+ * - Dígito verificador "X" depois do hífen ("87654321-X") é descartado: o banco
+ *   já compara com e sem o último dígito.
+ * - Agência com dígito ("1234-5") fica só com a agência ("1234").
+ * - Qualquer outra letra, texto maior que 20 caracteres ou número todo
+ *   mascarado vira null: na dúvida, nada de conta (o banco usa o nome como
+ *   reserva ou abre pendência).
+ */
+function normalizarNumeroConta(v: unknown, agencia: boolean): string | null {
+  if (typeof v === "number") v = Number.isSafeInteger(v) && v >= 0 ? String(v) : null;
+  if (typeof v !== "string") return null;
+  // Rótulos que a IA às vezes copia junto ("Ag. 0001", "C/C 123").
+  let t = v.trim().replace(/^(ag[eê]ncia|ag|conta corrente|conta|c\/c|cc)\.?:?\s*/i, "");
+  t = t.replace(/\s*-\s*[xX]$/, "");
+  if (agencia) {
+    const dv = /^(\d{1,4})\s*-\s*\d$/.exec(t);
+    if (dv) t = dv[1];
+  }
+  t = t.replace(/[\s.\-/]/g, "").replace(MASCARA, "*");
+  if (!t || t.length > MAX_CONTA || !/^[\d*]+$/.test(t) || !/\d/.test(t)) return null;
+  return t;
+}
+
+export const normalizarAgencia = (v: unknown) => normalizarNumeroConta(v, true);
+export const normalizarConta = (v: unknown) => normalizarNumeroConta(v, false);
+
+/** Código COMPE do banco: exatamente 3 dígitos ("336"); o número 33 vira "033". */
+export function normalizarBancoCodigo(v: unknown): string | null {
+  if (typeof v === "number") v = Number.isInteger(v) && v >= 0 && v < 1000 ? String(v).padStart(3, "0") : null;
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  return /^\d{3}$/.test(t) ? t : null;
+}
+
 const esquemaItem = z.object({
   valor: z.unknown().transform(normalizarValor),
   natureza: opcao(["credito", "debito", "desconhecida"] as const, "desconhecida"),
@@ -103,6 +159,12 @@ const esquemaItem = z.object({
   recebedor: texto(150),
   banco_origem: texto(120),
   banco_destino: texto(120),
+  banco_codigo_origem: z.unknown().transform(normalizarBancoCodigo),
+  agencia_origem: z.unknown().transform(normalizarAgencia),
+  conta_origem: z.unknown().transform(normalizarConta),
+  banco_codigo_destino: z.unknown().transform(normalizarBancoCodigo),
+  agencia_destino: z.unknown().transform(normalizarAgencia),
+  conta_destino: z.unknown().transform(normalizarConta),
   forma: opcao(["pix", "transferencia", "cartao", "dinheiro", "outros"] as const, null),
   situacao: opcao(["concluida", "agendada", "pendente", "cancelada", "recusada", "desconhecida"] as const, "desconhecida"),
   saldo: z.unknown().transform((v) => v === true),
@@ -116,10 +178,27 @@ const esquemaItem = z.object({
   descricao: texto(200),
 });
 
+const esquemaConta = z.object({
+  banco: texto(120),
+  banco_codigo: z.unknown().transform(normalizarBancoCodigo),
+  agencia: z.unknown().transform(normalizarAgencia),
+  conta: z.unknown().transform(normalizarConta),
+});
+
+/** Conta do extrato: objeto com os 4 campos; sem nenhum campo legível vira null. */
+function normalizarContaExtrato(v: unknown): ContaLeitura | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const r = esquemaConta.safeParse(completar(v, Object.keys(esquemaConta.shape)));
+  if (!r.success) return null;
+  const c = r.data;
+  return c.banco || c.banco_codigo || c.agencia || c.conta ? c : null;
+}
+
 const esquemaLeitura = z.object({
   tipo_documento: opcao(["comprovante", "extrato", "outro"] as const, "outro"),
   legivel: z.unknown().transform((v) => v === true),
   titular_extrato: texto(150),
+  conta_extrato: z.unknown().transform(normalizarContaExtrato),
   movimentacoes: z
     .unknown()
     .transform((v) => (Array.isArray(v) ? v.slice(0, MAX_ITENS) : []))
@@ -132,16 +211,16 @@ function completar(v: unknown, chaves: string[]): Record<string, unknown> {
   return Object.fromEntries(chaves.map((k) => [k, o[k] ?? null]));
 }
 
+const ilegivel = (): Leitura => ({ tipo_documento: "outro", legivel: false, titular_extrato: null, conta_extrato: null, movimentacoes: [] });
+
 /** Valida e limpa a resposta da IA. Nunca lança: o que não presta vira "ilegível". */
 export function sanitizarLeitura(entrada: unknown): Leitura {
   // Alguns modelos (ex.: gemini-3-flash-preview) devolvem o objeto pedido dentro
   // de uma lista: [{...}]. Só uma lista de um único objeto é aceita assim.
   const bruta = Array.isArray(entrada) && entrada.length === 1 ? entrada[0] : entrada;
-  if (!bruta || typeof bruta !== "object" || Array.isArray(bruta)) {
-    return { tipo_documento: "outro", legivel: false, titular_extrato: null, movimentacoes: [] };
-  }
+  if (!bruta || typeof bruta !== "object" || Array.isArray(bruta)) return ilegivel();
   const base = esquemaLeitura.safeParse(completar(bruta, Object.keys(esquemaLeitura.shape)));
-  if (!base.success) return { tipo_documento: "outro", legivel: false, titular_extrato: null, movimentacoes: [] };
+  if (!base.success) return ilegivel();
   const movimentacoes: ItemLeitura[] = [];
   for (const item of base.data.movimentacoes) {
     const r = esquemaItem.safeParse(completar(item, Object.keys(esquemaItem.shape)));
@@ -151,19 +230,31 @@ export function sanitizarLeitura(entrada: unknown): Leitura {
     tipo_documento: base.data.tipo_documento ?? "outro",
     legivel: base.data.legivel,
     titular_extrato: base.data.titular_extrato,
+    conta_extrato: base.data.conta_extrato,
     movimentacoes,
   };
 }
 
 /** Texto de conclusão conforme o resultado do lote. */
 export function mensagemConclusao(
-  documentos: { status: "processado" | "duplicado" | "erro"; tipo_documento: string | null; pendencias: number; cadastradas?: number }[],
+  documentos: {
+    status: "processado" | "duplicado" | "erro";
+    tipo_documento: string | null;
+    pendencias: number;
+    cadastradas?: number;
+    transferencias_internas?: number;
+  }[],
 ): { titulo: string; completa: boolean } {
   const parcial = documentos.some((d) => d.status === "erro" || d.pendencias > 0);
   if (parcial || documentos.length === 0) return { titulo: "Importação parcialmente concluída", completa: false };
   // Arquivo já importado ou só movimentações repetidas: não dizer que cadastrou.
   const novas = documentos.reduce((s, d) => s + (d.status === "processado" ? (d.cadastradas ?? 1) : 0), 0);
-  if (novas === 0) return { titulo: "Nenhuma movimentação nova para cadastrar", completa: true };
+  if (novas === 0) {
+    // Transferência entre contas do CJJ não é "nada": é reconhecida, só não muda o saldo.
+    const internas = documentos.reduce((s, d) => s + (d.status === "processado" ? (d.transferencias_internas ?? 0) : 0), 0);
+    if (internas > 0) return { titulo: "Transferência entre contas do CJJ reconhecida (o saldo não muda)", completa: true };
+    return { titulo: "Nenhuma movimentação nova para cadastrar", completa: true };
+  }
   if (documentos.length > 1) return { titulo: "Documentos cadastrados com sucesso!", completa: true };
   return {
     titulo: documentos[0].tipo_documento === "extrato" ? "Extrato cadastrado com sucesso!" : "Comprovante cadastrado com sucesso!",

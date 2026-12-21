@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
-import { ARQUIVO_ESTADO, MAILPIT, lerEstado, zerarLimiteLogin } from "./apoio/ambiente";
+import { ARQUIVO_ESTADO, MAILPIT, lerEstado } from "./apoio/ambiente";
+import { entrarComoAdmin } from "./apoio/login";
 
 const MENSAGEM_SUCESSO =
   "Cadastro realizado com sucesso! Sua inscrição foi recebida pela equipe do CJJ — Jiu-Jitsu de Cristo. Em breve, entraremos em contato com você.";
@@ -14,17 +15,7 @@ async function escolher(page: Page, grupo: string | RegExp, opcao: string) {
   await page.getByRole("radiogroup", { name: grupo }).getByRole("radio", { name: opcao, exact: true }).click();
 }
 
-async function entrar(page: Page) {
-  await zerarLimiteLogin();
-  const { adminEmail, adminSenha } = lerEstado();
-  await page.goto("/login");
-  // Só preenche depois que o React assumir a página (clique antes envia o formulário vazio).
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("E-mail").fill(adminEmail);
-  await page.getByLabel("Senha", { exact: false }).first().fill(adminSenha);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
+const entrar = entrarComoAdmin;
 
 test.describe.configure({ mode: "serial" });
 

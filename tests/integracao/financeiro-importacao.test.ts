@@ -113,7 +113,7 @@ describe("importação automática", () => {
     });
   });
 
-  it("identifica saída quando o titular paga, e ignora transferência entre contas próprias", async () => {
+  it("identifica saída quando o titular paga; mesmo nome dos dois lados vira pendência (não é mais ignorado)", async () => {
     const { acad, admin } = ctx;
     const r = await importar(
       admin,
@@ -123,7 +123,9 @@ describe("importação automática", () => {
         pix({ pagador: TITULAR, recebedor: TITULAR }),
       ]),
     );
-    expect(r).toMatchObject({ cadastradas: 1, ignoradas: 1, total_saidas: "30.00" });
+    // Desde a 1.2.0 (migration 0016): sem conta para provar, "titular para titular" pode ser aporte
+    // ou retirada, então vai para pendência em vez de ser ignorado em silêncio.
+    expect(r).toMatchObject({ cadastradas: 1, ignoradas: 0, pendencias: 1, total_saidas: "30.00" });
   });
 
   it("não cadastra agendados, pendentes, cancelados, recusados nem linhas de saldo", async () => {

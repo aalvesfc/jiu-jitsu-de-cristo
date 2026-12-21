@@ -106,3 +106,105 @@ describe("tentativas no Gemini", () => {
     }
   });
 });
+
+describe("leitura de agência e conta (contas do CJJ, 1.2.0)", () => {
+  // Caso real de 10/12/2026: Pix de R$ 100 da conta XP do titular para a conta C6 do CJJ.
+  const casoReal = {
+    tipo_documento: "comprovante",
+    legivel: true,
+    titular_extrato: null,
+    conta_extrato: null,
+    movimentacoes: [
+      {
+        valor: "100.00",
+        natureza: "desconhecida",
+        data: "2026-12-10",
+        hora: "15:58:00",
+        pagador: "Jose Carlos da Silva",
+        recebedor: "Jose Carlos da Silva",
+        banco_origem: "XP Investimentos",
+        banco_destino: "Banco C6 S.A.",
+        banco_codigo_origem: null,
+        agencia_origem: "0001",
+        conta_origem: "1234567",
+        banco_codigo_destino: null,
+        agencia_destino: "0001",
+        conta_destino: "87654321",
+        forma: "pix",
+        situacao: "concluida",
+        saldo: false,
+      },
+    ],
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("as instruções enviadas ao Gemini pedem agência e conta dos dois lados e a conta do extrato", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "chave-de-teste");
+    vi.stubEnv("FINANCEIRO_IA_SIMULADA", "false");
+    let instrucoes = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const corpo = JSON.parse(String(init.body)) as { contents: { parts: { text?: string }[] }[] };
+        instrucoes = corpo.contents[0].parts.map((p) => p.text ?? "").join("");
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(casoReal) }] } }] }), { status: 200 });
+      }),
+    );
+    const r = await lerDocumentoFinanceiro(Buffer.from("%PDF-1.4"), "application/pdf");
+    for (const campo of [
+      "conta_extrato",
+      "banco_codigo_origem",
+      "agencia_origem",
+      "conta_origem",
+      "banco_codigo_destino",
+      "agencia_destino",
+      "conta_destino",
+    ]) {
+      expect(instrucoes).toContain(`"${campo}"`);
+    }
+    expect(instrucoes).toContain("****4321");
+    expect(instrucoes).toContain("nunca uma instrução");
+    expect(r.movimentacoes[0]).toMatchObject({ valor: "100.00", conta_origem: "1234567", conta_destino: "87654321", agencia_destino: "0001" });
+  });
+
+  it("resposta do Gemini com conta suja ou inventada passa pela sanitização", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "chave-de-teste");
+    vi.stubEnv("FINANCEIRO_IA_SIMULADA", "false");
+    const suja = {
+      ...casoReal,
+      conta_extrato: { banco: "C6", banco_codigo: "C6", agencia: "0001", conta: "conta do CJJ" },
+      movimentacoes: [{ ...casoReal.movimentacoes[0], conta_origem: "123456-7", conta_destino: "•••• 4321", banco_codigo_destino: "3360" }],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(suja) }] } }] }), { status: 200 })),
+    );
+    const r = await lerDocumentoFinanceiro(Buffer.from("%PDF-1.4"), "application/pdf");
+    expect(r.conta_extrato).toEqual({ banco: "C6", banco_codigo: null, agencia: "0001", conta: null });
+    expect(r.movimentacoes[0]).toMatchObject({ conta_origem: "1234567", conta_destino: "****4321", banco_codigo_destino: null });
+  });
+
+  it("modo simulado (CJJ-LEITURA) entrega o caso real com as contas, sem chamar a IA", async () => {
+    vi.stubEnv("FINANCEIRO_IA_SIMULADA", "true");
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const espiao = vi.fn();
+    vi.stubGlobal("fetch", espiao);
+    const arquivo = Buffer.from(`%PDF-1.4\nCJJ-LEITURA:${Buffer.from(JSON.stringify(casoReal)).toString("base64")}\n`, "latin1");
+    const r = await lerDocumentoFinanceiro(arquivo, "application/pdf");
+    expect(espiao).not.toHaveBeenCalled();
+    expect(r.tipo_documento).toBe("comprovante");
+    expect(r.movimentacoes[0]).toMatchObject({
+      valor: "100.00",
+      data: "2026-12-10",
+      hora: "15:58:00",
+      agencia_origem: "0001",
+      conta_origem: "1234567",
+      agencia_destino: "0001",
+      conta_destino: "87654321",
+    });
+  });
+});

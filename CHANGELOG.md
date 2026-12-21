@@ -2,6 +2,19 @@
 
 O que mudou em cada versão. Cada versão tem uma tag anotada `vX.Y.Z` no GitHub, igual ao `version` do `package.json`.
 
+## v1.2.0 (em preparação: a data entra com a tag)
+
+Contas do CJJ na importação financeira. Plano em `docs/planos/contas-do-cjj.md`.
+
+- **Correção:** um Pix do titular para a conta do CJJ, que tem o mesmo nome nos dois lados (por exemplo, um aporte), era ignorado em silêncio como "transferência entre contas próprias". Agora ele vira entrada quando a conta prova que é do CJJ. Sem essa prova, vira pendência: nunca mais é ignorado sem aviso.
+- **Contas do CJJ:** cadastro de banco, agência e conta na configuração da importação. A tela mostra só os últimos dígitos. Dá para desativar uma conta, mas não apagar. O limite é de 10 contas.
+- A IA passa a ler banco, agência e conta de quem pagou e de quem recebeu, além da conta do próprio extrato. A conta é o critério principal, e o nome do titular fica como reserva. A comparação tolera o dígito verificador e exige que o banco confira, porque quase todo banco digital usa a agência 0001. Contas mascaradas ou duvidosas viram pendência.
+- Transferências entre duas contas confirmadas do CJJ aparecem no resumo e no histórico ("o saldo não muda") em vez de "ignoradas".
+- **Liberar para novo envio:** no histórico, um documento que não gerou lançamento nem pendência (por exemplo, só linhas ignoradas) pode ser liberado para ser enviado de novo.
+- **Privacidade:** as contas de quem paga não são guardadas nos lançamentos e ficam mascaradas (`****1234`) nas pendências. A auditoria guarda só o banco e os 4 últimos dígitos.
+- Migration `20261220000016_financeiro_contas.sql`, com o plano de volta no cabeçalho.
+- Testes: 91 unitários, 109 de integração e 37 de ponta a ponta (E2E).
+
 ## v1.1.2 (2026-12-21)
 
 - Backup diário passa a rodar à 01:00 de Brasília (antes 03:00), de madrugada, sem ninguém usando o sistema.

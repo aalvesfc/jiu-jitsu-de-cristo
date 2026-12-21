@@ -33,3 +33,17 @@ export function lerEstado(): Estado {
 export async function zerarLimiteLogin() {
   await servico().from("limites_requisicoes").delete().like("chave", "login:*");
 }
+
+/**
+ * Desativa todas as contas do CJJ da academia (como a função do app faz: a
+ * tabela exige `desativado_em` quando `ativa` é falso, senão a atualização é
+ * recusada). Falha alto se o banco recusar, para o teste não seguir com sujeira.
+ */
+export async function desativarContasDaAcademia(academiaId: string) {
+  const { error } = await servico()
+    .from("financeiro_contas")
+    .update({ ativa: false, desativado_em: new Date().toISOString() })
+    .eq("academia_id", academiaId)
+    .eq("ativa", true);
+  if (error) throw new Error(`Não consegui desativar as contas de teste: ${error.message}`);
+}

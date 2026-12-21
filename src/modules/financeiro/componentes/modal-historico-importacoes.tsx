@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, CircleAlert, CopyCheck, Eye, FileText, Inbox, Loader2, Minus, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleAlert, CopyCheck, Eye, FileText, Inbox, Loader2, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +12,15 @@ import { formatarDataBr, formatarDataHora } from "@/lib/validacao/idade";
 import { DESCRICAO_PADRAO_ENTRADA, ROTULO_FORMA, type FormaPagamento, type TipoMovimentacao } from "../constantes";
 import { centavosDoBanco, formatarReais } from "../dinheiro";
 import type { MovimentacaoEntrada } from "../schema";
-import { historicoImportacoes, resolverPendencia, urlDocumentoImportado, type LoteHistorico, type PendenciaResumo } from "../importacao/acoes";
+import {
+  historicoImportacoes,
+  liberarDocumentoParaReenvio,
+  resolverPendencia,
+  urlDocumentoImportado,
+  type DocumentoHistorico,
+  type LoteHistorico,
+  type PendenciaResumo,
+} from "../importacao/acoes";
 import { ModalMovimentacao } from "./modal-movimentacao";
 
 export type AbaHistorico = "pendencias" | "importacoes";
@@ -41,6 +49,7 @@ function Conteudo({ abaInicial, podeResolver }: { abaInicial: AbaHistorico; pode
   const [dados, setDados] = React.useState<{ lotes: LoteHistorico[]; pendencias: PendenciaResumo[] } | null>(null);
   const [registrando, setRegistrando] = React.useState<{ p: PendenciaResumo; tipo: TipoMovimentacao } | null>(null);
   const [descartando, setDescartando] = React.useState<PendenciaResumo | null>(null);
+  const [liberando, setLiberando] = React.useState<DocumentoHistorico | null>(null);
   const [ocupado, setOcupado] = React.useState(false);
 
   const carregar = React.useCallback(async () => {
@@ -84,6 +93,18 @@ function Conteudo({ abaInicial, podeResolver }: { abaInicial: AbaHistorico; pode
       descricao: tipo === "entrada" ? DESCRICAO_PADRAO_ENTRADA : (p.dados.descricao ?? ""),
       forma_pagamento: forma,
     };
+  }
+
+  async function liberar() {
+    if (!liberando) return;
+    setOcupado(true);
+    const r = await liberarDocumentoParaReenvio(liberando.id);
+    setOcupado(false);
+    if (!r.ok) return toast.error(r.erro);
+    toast.success("Arquivo liberado: já pode ser enviado de novo.");
+    setLiberando(null);
+    await carregar();
+    router.refresh();
   }
 
   async function descartar() {
@@ -188,11 +209,11 @@ function Conteudo({ abaInicial, podeResolver }: { abaInicial: AbaHistorico; pode
                   {l.documentos.map((d) => (
                     <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                       <IconeDoc status={d.status} pendencias={d.pendencias} />
-                      <div className="flex min-w-0 flex-1 flex-col">
+                      <div className="flex min-w-0 flex-1 basis-[calc(100%-2rem)] flex-col sm:basis-0">
                         <span className="truncate font-medium">{d.nome}</span>
                         <span className="text-xs text-muted-foreground">
                           {d.status === "processado"
-                            ? `${ROTULO_DOC[d.tipo_documento ?? "outro"]} · ${d.cadastradas} cadastrada(s) · ${d.duplicidades} duplicidade(s) · ${d.pendencias} pendência(s)${d.ignoradas ? ` · ${d.ignoradas} ignorada(s)` : ""}`
+                            ? `${ROTULO_DOC[d.tipo_documento ?? "outro"]} · ${d.cadastradas} cadastrada(s) · ${d.duplicidades} duplicidade(s) · ${d.pendencias} pendência(s)${d.ignoradas ? ` · ${d.ignoradas} ignorada(s)` : ""}${d.transferencias_internas ? ` · ${d.transferencias_internas} transferência(s) entre contas do CJJ (o saldo não muda)` : ""}`
                             : d.status === "duplicado"
                               ? "Arquivo já importado antes (ignorado)"
                               : d.status === "processando"
@@ -200,10 +221,19 @@ function Conteudo({ abaInicial, podeResolver }: { abaInicial: AbaHistorico; pode
                                 : `Erro: ${d.mensagem ?? "falha no processamento"}`}
                         </span>
                       </div>
+                      {((podeResolver && d.podeLiberar) || d.temArquivo) && (
+                      <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+                      {podeResolver && d.podeLiberar && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setLiberando(d)}>
+                          <RotateCcw /> Liberar para novo envio
+                        </Button>
+                      )}
                       {d.temArquivo && (
                         <Button type="button" variant="ghost" size="icon-sm" aria-label={`Ver ${d.nome}`} onClick={() => abrirDocumento(d.id)}>
                           <FileText />
                         </Button>
+                      )}
+                      </div>
                       )}
                     </li>
                   ))}
@@ -230,6 +260,24 @@ function Conteudo({ abaInicial, podeResolver }: { abaInicial: AbaHistorico; pode
           }}
         />
       )}
+      <Dialog open={liberando !== null} onOpenChange={(a) => !a && !ocupado && setLiberando(null)}>
+        <DialogContent tamanho="sm">
+          <DialogHeader>
+            <DialogTitle>Liberar para novo envio</DialogTitle>
+            <DialogDescription>
+              {liberando?.nome} não gerou nenhum lançamento. Ao liberar, o mesmo arquivo poderá ser enviado de novo e lido outra vez. O registro atual fica no histórico.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setLiberando(null)} disabled={ocupado}>
+              Voltar
+            </Button>
+            <Button type="button" onClick={liberar} carregando={ocupado}>
+              Liberar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={descartando !== null} onOpenChange={(a) => !a && setDescartando(null)}>
         <DialogContent tamanho="sm">
           <DialogHeader>

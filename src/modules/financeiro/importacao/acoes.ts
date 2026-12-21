@@ -9,6 +9,7 @@ import { dentroDoLimite, mensagemErroBanco } from "@/lib/seguranca/requisicao";
 import { TIPOS_HEIC, TIPOS_PERMITIDOS, validarArquivo } from "@/lib/seguranca/arquivos";
 import { BUCKET_COMPROVANTES } from "../constantes";
 import { ErroLeitura, lerDocumentoFinanceiro, leituraDisponivel } from "./leitor-ia";
+import { LIMITE_CONTAS_CJJ, contaParaTela, esquemaContaCjj, primeiroErro, type ContaCjj, type EntradaContaCjj } from "./contas";
 
 type Resultado<T = undefined> = ({ ok: true } & (T extends undefined ? object : { dados: T })) | { ok: false; erro: string };
 
@@ -29,25 +30,79 @@ function revalidar() {
 // Configuração (titular que recebe os recursos do CJJ)
 // ---------------------------------------------------------------------------
 
-export type EstadoImportacao = { disponivel: boolean; titulares: string[]; contaExclusiva: boolean };
+export type { ContaCjj, EntradaContaCjj };
+/** contas: o servidor sempre preenche (só as ativas, mascaradas). */
+export type EstadoImportacao = { disponivel: boolean; titulares: string[]; contaExclusiva: boolean; contas: ContaCjj[] };
 
 export async function estadoImportacao(): Promise<Resultado<EstadoImportacao>> {
   try {
     const sessao = await exigirPermissao("financeiro.importar");
     const supabase = await criarClienteServidor();
-    const { data } = await supabase
-      .from("configuracoes_academia")
-      .select("financeiro_titulares, financeiro_conta_exclusiva")
-      .eq("academia_id", sessao.academia.id)
-      .maybeSingle();
+    const [config, contas] = await Promise.all([
+      supabase
+        .from("configuracoes_academia")
+        .select("financeiro_titulares, financeiro_conta_exclusiva")
+        .eq("academia_id", sessao.academia.id)
+        .maybeSingle(),
+      // Só as ativas. O número inteiro não sai do servidor: contaParaTela mascara.
+      supabase
+        .from("financeiro_contas")
+        .select("id, apelido, banco_nome, banco_codigo, agencia, conta")
+        .eq("academia_id", sessao.academia.id)
+        .eq("ativa", true)
+        .order("criado_em", { ascending: true })
+        .limit(LIMITE_CONTAS_CJJ),
+    ]);
+    const data = config.data;
     return {
       ok: true,
       dados: {
         disponivel: leituraDisponivel(),
         titulares: (data?.financeiro_titulares as string[] | null) ?? [],
         contaExclusiva: (data?.financeiro_conta_exclusiva as boolean | null) ?? true,
+        contas: (contas.data ?? []).map(contaParaTela),
       },
     };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/** Cadastra uma conta do CJJ (banco, agência e conta). Só quem tem financeiro.importar. */
+export async function salvarContaCjj(entrada: EntradaContaCjj): Promise<Resultado<{ id: string }>> {
+  try {
+    const sessao = await exigirPermissao("financeiro.importar");
+    const v = esquemaContaCjj.safeParse(entrada);
+    if (!v.success) return { ok: false, erro: primeiroErro(v.error) };
+    const supabase = await criarClienteServidor();
+    // A academia vem da sessão, nunca da tela.
+    const { data, error } = await supabase.rpc("financeiro_conta_salvar", {
+      p_academia_id: sessao.academia.id,
+      p_apelido: v.data.apelido,
+      p_banco_nome: v.data.bancoNome,
+      p_banco_codigo: v.data.bancoCodigo,
+      p_agencia: v.data.agencia,
+      p_conta: v.data.conta,
+    });
+    if (error) return { ok: false, erro: mensagemErroBanco(error) };
+    revalidar();
+    return { ok: true, dados: { id: data } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/** Desativa (não apaga) uma conta do CJJ: ela deixa de valer para as próximas importações. */
+export async function desativarContaCjj(contaId: string): Promise<Resultado> {
+  try {
+    await exigirPermissao("financeiro.importar");
+    if (!uuid.safeParse(contaId).success) return { ok: false, erro: "Conta inválida." };
+    const supabase = await criarClienteServidor();
+    // O banco confere se a conta é da academia de quem pede (42501 se não for).
+    const { error } = await supabase.rpc("financeiro_conta_desativar", { p_conta_id: contaId });
+    if (error) return { ok: false, erro: mensagemErroBanco(error) };
+    revalidar();
+    return { ok: true };
   } catch (e) {
     return falha(e);
   }
@@ -95,6 +150,8 @@ export type ResultadoDocumento = {
   duplicidades: number;
   pendencias: number;
   ignoradas: number;
+  /** Transferências entre duas contas do CJJ: não mudam o saldo (1.2.0). */
+  transferencias_internas: number;
   total_entradas: string;
   total_saidas: string;
   mensagem: string | null;
@@ -108,6 +165,7 @@ const vazio = (nome: string, status: ResultadoDocumento["status"], mensagem: str
   duplicidades: status === "duplicado" ? 1 : 0,
   pendencias: 0,
   ignoradas: 0,
+  transferencias_internas: 0,
   total_entradas: "0.00",
   total_saidas: "0.00",
   mensagem,
@@ -195,8 +253,8 @@ export async function importarDocumento(importacaoId: string, formData: FormData
       await supabase.storage.from(BUCKET_COMPROVANTES).remove([caminho]);
       return registrarFalha(mensagemErroBanco(error));
     }
-    const r = data as Omit<ResultadoDocumento, "nome" | "status" | "mensagem">;
-    return { ok: true, dados: { ...r, nome, status: "processado", mensagem: null } };
+    const r = data as Omit<ResultadoDocumento, "nome" | "status" | "mensagem" | "transferencias_internas"> & { transferencias_internas?: number };
+    return { ok: true, dados: { ...r, transferencias_internas: r.transferencias_internas ?? 0, nome, status: "processado", mensagem: null } };
   } catch (e) {
     // A função do banco só muda documentos ainda "processando"; falha aqui não muda a resposta.
     if (pendente) {
@@ -234,7 +292,14 @@ export type DocumentoHistorico = {
   duplicidades: number;
   pendencias: number;
   ignoradas: number;
+  transferencias_internas: number;
   temArquivo: boolean;
+  /**
+   * Indício de que o documento pode ser liberado para novo envio (processado,
+   * sem lançamento e sem pendência). Quem decide de verdade é o banco
+   * (financeiro_documento_liberar).
+   */
+  podeLiberar: boolean;
 };
 export type LoteHistorico = { id: string; criado_em: string; responsavel: string; documentos: DocumentoHistorico[] };
 export type PendenciaResumo = {
@@ -254,7 +319,7 @@ export async function historicoImportacoes(): Promise<Resultado<{ lotes: LoteHis
     const [lotes, pend] = await Promise.all([
       supabase
         .from("financeiro_importacoes")
-        .select("id, criado_em, criado_por, financeiro_importacao_documentos(id, nome_arquivo, status, tipo_documento, mensagem, cadastradas, duplicidades, pendencias, ignoradas, caminho_arquivo, criado_em)")
+        .select("id, criado_em, criado_por, financeiro_importacao_documentos(id, nome_arquivo, status, tipo_documento, mensagem, cadastradas, duplicidades, pendencias, ignoradas, transferencias_internas, caminho_arquivo, criado_em)")
         .eq("academia_id", sessao.academia.id)
         .order("criado_em", { ascending: false })
         .limit(30),
@@ -294,7 +359,9 @@ export async function historicoImportacoes(): Promise<Resultado<{ lotes: LoteHis
                 duplicidades: d.duplicidades as number,
                 pendencias: d.pendencias as number,
                 ignoradas: d.ignoradas as number,
+                transferencias_internas: (d.transferencias_internas as number | null) ?? 0,
                 temArquivo: Boolean(d.caminho_arquivo),
+                podeLiberar: d.status === "processado" && d.cadastradas === 0 && d.pendencias === 0,
               })),
           }))
           .filter((l) => l.documentos.length > 0),
@@ -333,6 +400,24 @@ export async function resolverPendencia(pendenciaId: string, movimentacaoId: str
     }
     const supabase = await criarClienteServidor();
     const { error } = await supabase.rpc("financeiro_pendencia_resolver", { p_pendencia_id: pendenciaId, p_movimentacao_id: movimentacaoId });
+    if (error) return { ok: false, erro: mensagemErroBanco(error) };
+    revalidar();
+    return { ok: true };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/**
+ * Libera para novo envio um documento que não gerou lançamento nem pendência
+ * (ex.: só linhas ignoradas). O banco confere a regra, a academia e a permissão.
+ */
+export async function liberarDocumentoParaReenvio(documentoId: string): Promise<Resultado> {
+  try {
+    await exigirPermissao("financeiro.importar");
+    if (!uuid.safeParse(documentoId).success) return { ok: false, erro: "Documento inválido." };
+    const supabase = await criarClienteServidor();
+    const { error } = await supabase.rpc("financeiro_documento_liberar", { p_documento_id: documentoId });
     if (error) return { ok: false, erro: mensagemErroBanco(error) };
     revalidar();
     return { ok: true };
