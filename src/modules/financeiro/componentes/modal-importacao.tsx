@@ -19,9 +19,11 @@ import {
   estadoImportacao,
   importarDocumento,
   iniciarImportacao,
+  type ContaCjj,
   type EstadoImportacao,
   type ResultadoDocumento,
 } from "../importacao/acoes";
+import { ContasCjj } from "./contas-cjj";
 
 const ACEITAR = "application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif";
 const MAX_ARQUIVOS = 30;
@@ -233,6 +235,7 @@ function falhou(nome: string, mensagem: string): ResultadoDocumento {
     duplicidades: 0,
     pendencias: 0,
     ignoradas: 0,
+    transferencias_internas: 0,
     total_entradas: "0.00",
     total_saidas: "0.00",
     mensagem,
@@ -265,6 +268,7 @@ function Resumo({
   const entradas = soma((r) => centavosDoBanco(r.total_entradas));
   const saidas = soma((r) => centavosDoBanco(r.total_saidas));
   const duplicidades = soma((r) => r.duplicidades);
+  const internas = soma((r) => r.transferencias_internas);
   const pendencias = soma((r) => r.pendencias);
   const erros = resultados.filter((r) => r.status === "erro");
   const { titulo, completa } = mensagemConclusao(resultados);
@@ -294,6 +298,7 @@ function Resumo({
           <Linha rotulo="Total de entradas" valor={formatarReais(entradas)} classe="text-sucesso" />
           <Linha rotulo="Total de saídas" valor={formatarReais(saidas)} classe="text-destructive" />
           <Linha rotulo="Duplicidades ignoradas" valor={String(duplicidades)} />
+          {internas > 0 && <Linha rotulo="Transferências entre contas do CJJ (o saldo não muda)" valor={String(internas)} />}
           {pendencias > 0 && <Linha rotulo="Pendências" valor={String(pendencias)} classe="text-alerta" />}
           {erros.length > 0 && <Linha rotulo="Arquivos com erro" valor={String(erros.length)} classe="text-destructive" />}
           {saldo !== null && <Linha rotulo="Saldo atualizado" valor={formatarReais(centavosDoBanco(saldo))} destaque />}
@@ -347,6 +352,7 @@ function Configurar({
   const [exclusiva, setExclusiva] = React.useState(estado?.contaExclusiva ?? true);
   const [erro, setErro] = React.useState<string | null>(null);
   const [salvando, setSalvando] = React.useState(false);
+  const [contas, setContas] = React.useState<ContaCjj[]>(estado?.contas ?? []);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -355,7 +361,7 @@ function Configurar({
     const r = await configurarImportacao(titulares, exclusiva);
     setSalvando(false);
     if (!r.ok) return setErro(r.erro);
-    aoSalvar({ disponivel: estado?.disponivel ?? false, titulares, contaExclusiva: exclusiva });
+    aoSalvar({ disponivel: estado?.disponivel ?? false, titulares, contaExclusiva: exclusiva, contas });
   }
 
   return (
@@ -368,6 +374,7 @@ function Configurar({
         <Campo id="imp-titulares" rotulo="Nome do titular da conta" obrigatorio ajuda="Um nome por linha, como aparece nos comprovantes (pessoa ou instituição).">
           <Textarea id="imp-titulares" rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1600} aria-describedby="imp-titulares-ajuda" />
         </Campo>
+        <ContasCjj contas={contas} aoMudar={setContas} />
         <label className="flex cursor-pointer items-start gap-2 text-sm">
           <Checkbox className="mt-0.5" checked={exclusiva} onCheckedChange={(c) => setExclusiva(c === true)} />
           <span>

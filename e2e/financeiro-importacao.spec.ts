@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
-import { lerEstado, servico, zerarLimiteLogin } from "./apoio/ambiente";
+import { expect, test } from "@playwright/test";
+import { servico } from "./apoio/ambiente";
+import { entrarComoAdmin } from "./apoio/login";
 
 /**
  * Importação automática com leitura simulada (FINANCEIRO_IA_SIMULADA=true no
@@ -13,16 +14,7 @@ const TITULAR = "Tesouraria CJJ E2E";
 const RODADA = randomUUID().slice(0, 6).toUpperCase();
 const ANA = `Ana E2E ${RODADA}`;
 
-async function entrar(page: Page) {
-  await zerarLimiteLogin();
-  const { adminEmail, adminSenha } = lerEstado();
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("E-mail").fill(adminEmail);
-  await page.getByLabel("Senha", { exact: false }).first().fill(adminSenha);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
-}
+const entrar = entrarComoAdmin;
 
 function centavos(texto: string) {
   const limpo = texto.replace(/[^\d,−-]/g, "");
