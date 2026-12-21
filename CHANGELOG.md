@@ -2,7 +2,7 @@
 
 O que mudou em cada versão. Cada versão tem uma tag anotada `vX.Y.Z` no GitHub, igual ao `version` do `package.json`.
 
-## v1.2.0 (em preparação: a data entra com a tag)
+## v1.2.0 (2026-12-20)
 
 Contas do CJJ na importação financeira. Plano em `docs/planos/contas-do-cjj.md`.
 
